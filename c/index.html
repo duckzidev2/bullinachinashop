@@ -108,8 +108,8 @@
   <div id="typing-hint">Tap the box to bring up your keyboard</div>
 </div>
 
-<div id="version">controller v9</div>
-<script src="/c/panels.js?v=9"></script>
+<div id="version">controller v10</div>
+<script src="/c/panels.js?v=10"></script>
 <script>
 // ---------------------------------------------------------------- settings
 const RELAY = "wss://barrelofmonkeys.cyberdetective.workers.dev";
@@ -508,7 +508,7 @@ document.addEventListener("touchend", (e) => {
   const now = Date.now();
   const t = e.target;
   const typing = t.id === "typing-input" || t.id === "typing-submit" || t.id === "typing-tap" || t.id === "typing";
-  if (now - lastTouchEnd < 350 && !typing) e.preventDefault();  // 2nd quick tap = no zoom
+  if (now - lastTouchEnd < 350 && !typing && !(window.ppPanel && window.ppPanel.isOpen())) e.preventDefault();  // 2nd quick tap = no zoom
   lastTouchEnd = now;
 }, { passive: false });
 
