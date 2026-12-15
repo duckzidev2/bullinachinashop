@@ -327,6 +327,7 @@ wake();
 if (fromUrl && /^[A-Z]{4}$/i.test(fromUrl)) $("code").focus();
 </script>
 
+<script src="/c/panels.js?v=9"></script>
 <script>
 // ---------------------------------------------------------------- playing (controller)
 // The keyboard or a gamepad on this computer joins the game exactly like a phone
@@ -385,6 +386,7 @@ window.ppPlayer = (() => {
     clearTimeout(retry);
     held.clear();
     closeTyping();
+    if (window.ppPanel) window.ppPanel.close();
     if (pws) { pws.onclose = null; try { pws.close(); } catch (e) {} pws = null; }
     closeDirect();
     $("play-btn").textContent = "Play";
@@ -408,6 +410,7 @@ window.ppPlayer = (() => {
       lastKey = "";
       const name = $("play-name").value.trim();
       if (name) sendRelay({ t: "sig", kind: "name", text: name });
+      sendRelay({ t: "sig", kind: "hello", panels: window.ppPanel ? window.ppPanel.VERSION : 0 });
       if (!direct) startDirect();
     };
     sock.onmessage = (e) => onGameMessage(e.data);
@@ -437,6 +440,7 @@ window.ppPlayer = (() => {
         .catch(closeDirect);
     }
     if (d.ice && ppc) { if (ready) addIce(d.ice); else iceWait.push(d.ice); }
+    if ("panel" in d && window.ppPanel) { if (d.panel) openPanel(d.panel); else window.ppPanel.close(); }
     if ("text_mode" in d) { if (d.text_mode) openTyping(d.text_mode); else closeTyping(); }
     if (typeof d.text_note === "string") $("typing-note").textContent = d.text_note;
   }
@@ -486,7 +490,7 @@ window.ppPlayer = (() => {
   // A clicked button keeps the focus, and Space would click it again: drop it.
   document.addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") e.target.blur(); }, true);
   addEventListener("keydown", (e) => {
-    if (!on || typing || e.target.tagName === "INPUT") return;
+    if (!on || typing || (window.ppPanel && window.ppPanel.isOpen()) || e.target.tagName === "INPUT") return;
     const k = KEYS[e.code];
     if (!k) return;
     e.preventDefault();  // no scrolling with space / arrows, no "back" on Backspace
@@ -567,6 +571,16 @@ window.ppPlayer = (() => {
     directWait = Math.min(directWait * 2, 30000);
     startDirect();
   }, 1000);
+
+  // --- private screens (your cards, hiding your fleet): /c/panels.js, with the mouse
+  function openPanel(cfg) {
+    if (!window.ppPanel.isOpen()) { held.clear(); flush(true); }
+    window.ppPanel.open(cfg, (data) => {
+      if (!pws || pws.readyState !== WebSocket.OPEN) return false;
+      sendRelay({ t: "sig", kind: "panel", data });
+      return true;
+    });
+  }
 
   // --- typing games: a text box over the picture
   function openTyping(cfg) {

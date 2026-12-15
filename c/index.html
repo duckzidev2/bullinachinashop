@@ -108,7 +108,8 @@
   <div id="typing-hint">Tap the box to bring up your keyboard</div>
 </div>
 
-<div id="version">controller v8</div>
+<div id="version">controller v9</div>
+<script src="/c/panels.js?v=9"></script>
 <script>
 // ---------------------------------------------------------------- settings
 const RELAY = "wss://barrelofmonkeys.cyberdetective.workers.dev";
@@ -172,6 +173,7 @@ function join() {
 
 function backToJoin(text) {
   room = "";
+  if (window.ppPanel) window.ppPanel.close();
   clearTimeout(retryTimer);
   closeDirect();
   $("pad").classList.remove("on");
@@ -209,6 +211,7 @@ function connect() {
     lastKey = "";
     setStatus(playerText || "Connected");
     sendName();
+    sendRelay({ t: "sig", kind: "hello", panels: window.ppPanel ? window.ppPanel.VERSION : 0 });  // this page can show private cards
     if (!direct) startDirect();
   };
   ws.onmessage = (e) => onGameMessage(e.data);
@@ -241,8 +244,23 @@ function onGameMessage(text) {
   if (d.ice && pc) {
     if (remoteReady) addIce(d.ice); else pendingIce.push(d.ice);
   }
+  if ("panel" in d && window.ppPanel) { if (d.panel) openPanel(d.panel); else window.ppPanel.close(); }
   if ("text_mode" in d) { if (d.text_mode) openTyping(d.text_mode); else closeTyping(); }
   if (typeof d.text_note === "string") $("typing-note").textContent = d.text_note;
+}
+
+// ---------------------------------------------------------------- private screens (panels.js)
+// Your own cards (Liar Bar) or hiding your fleet (Battleship), only on this phone.
+function openPanel(cfg) {
+  if (!window.ppPanel.isOpen()) {
+    state.x = 0; state.y = 0; state.b = 0;  // let go of everything
+    flush(true);
+  }
+  window.ppPanel.open(cfg, (data) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    sendRelay({ t: "sig", kind: "panel", data });
+    return true;
+  });
 }
 
 // ---------------------------------------------------------------- text mode (typing games)
